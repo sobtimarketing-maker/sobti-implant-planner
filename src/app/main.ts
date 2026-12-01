@@ -9,6 +9,7 @@ import { renderHome } from '../ui/screens/home';
 import { renderIntake } from '../ui/screens/intake';
 import { renderScans } from '../ui/screens/scans';
 import { renderCrowns } from '../ui/screens/crowns';
+import { renderImplants } from '../ui/screens/implants';
 import { renderAnatomy } from '../ui/screens/anatomy';
 import { renderViewer, RoiControl, ROI_SIZE_MM, ViewerHandle } from '../ui/screens/viewer';
 import type { Volume } from '../core/volume/volume';
@@ -108,13 +109,15 @@ function goStep(i: number) {
 }
 
 function renderWorkspace(c: CaseRecord) {
-  const maxReached = state.volume ? 4 : 0;
+  const maxReached = state.volume ? 5 : 0;
   const step = Math.min(c.step, maxReached);
   let body: HTMLElement;
   if (step === 0) {
     body = renderIntake(state, c, { changed, loadFiles, next: () => goStep(1) }, load);
   } else {
-    viewer = step === 4
+    viewer = step === 5
+      ? renderImplants(state, c, changed, roiControl)
+      : step === 4
       ? renderCrowns(state, c, changed)
       : step === 3
       ? renderScans(state, c, changed, roiControl)

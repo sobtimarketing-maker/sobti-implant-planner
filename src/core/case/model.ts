@@ -97,9 +97,12 @@ export interface CaseRecord {
   /** Crown-down design: single crowns and bridges, in world LPS mm (see core/crown/crown.ts). */
   /** Crowns; library / shade are the defaults for new crowns. */
   prosthetic?: { spans: CrownSpan[]; library?: LibraryId; shade?: ShadeId };
+  /** Planned implants, world LPS mm (see core/implant/implant.ts). */
+  implants?: PlannedImplant[];
 }
 
 import type { CrownSpan } from '../crown/crown';
+import type { PlannedImplant } from '../implant/implant';
 
 export interface ScanFileInfo { name: string; vertices: number; faces: number }
 export interface CaseScans {

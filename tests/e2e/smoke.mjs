@@ -310,6 +310,52 @@ try {
       await page.getByRole('button', { name: 'Save scan' }).click();
       await page.locator('.side-card').getByText(/Scan saved|could not be saved/).waitFor({ timeout: 60000 });
       console.log('Editor:', await page.locator('.side-card .ok-line, .side-card .warn-line').last().textContent());
+      // Step 6: plan implants under the crowns.
+      await page.getByRole('button', { name: 'Plan implant' }).click();
+      await page.waitForTimeout(800);
+      await shot(page, '25-implant-empty.png');
+      const ti = Date.now();
+      await page.getByRole('button', { name: /Place implants under the crowns/ }).click();
+      await page.locator('.safety-card').waitFor({ timeout: 30000 });
+      await page.waitForTimeout(1500);
+      console.log('Implant placed in', ((Date.now() - ti) / 1000).toFixed(1), 's');
+      const card = async () => (await page.locator('.safety-card').innerText()).replace(/\n+/g, ' | ');
+      console.log('Safety:', await card());
+      await shot(page, '26-implant-bl.png');
+      // Drag the implant body sideways on the cheek-tongue slice.
+      const hb = await page.locator('.hero canvas').first().boundingBox();
+      const k = Math.min(hb.width, hb.height) / 36;
+      const cx = hb.x + hb.width / 2, cy = hb.y + hb.height / 2 + 4 * k;
+      const before = await card();
+      await page.mouse.move(cx, cy); await page.mouse.down();
+      await page.mouse.move(cx + 1.5 * k, cy, { steps: 6 }); await page.mouse.up();
+      await page.waitForTimeout(600);
+      const after = await card();
+      console.log('Drag moved the implant:', before !== after);
+      await shot(page, '27-implant-dragged.png');
+      await page.getByRole('button', { name: 'Length +' }).first().click();
+      await page.getByRole('button', { name: 'Tilt cheek / tongue Cheek' }).click();
+      await page.waitForTimeout(500);
+      console.log('After length+ and tilt:', await card());
+      const keep = page.getByRole('button', { name: 'Keep anyway…' }).first();
+      if (await keep.isVisible().catch(() => false)) {
+        await keep.click();
+        await page.getByRole('textbox', { name: /Reason to keep/ }).fill('E2E test reason');
+        await page.getByRole('button', { name: 'Keep with reason' }).click();
+        await page.waitForTimeout(400);
+        console.log('Accepted with reason:', await card());
+      }
+      await shot(page, '28-implant-adjusted.png');
+      for (const [view, file] of [['Front–back', '29-implant-md.png'], ['Across', '30-implant-across.png'], ['3D', '31-implant-3d.png']]) {
+        await page.getByRole('group', { name: 'Main view' }).getByRole('button', { name: view, exact: true }).click();
+        await page.waitForTimeout(1500);
+        await shot(page, file);
+      }
+      await page.getByRole('button', { name: 'Place again under the crown' }).click();
+      await page.waitForTimeout(400);
+      await page.getByRole('group', { name: 'Main view' }).getByRole('button', { name: 'Cheek–tongue', exact: true }).click();
+      await page.waitForTimeout(800);
+      console.log('Back on crown axis:', await card());
     }
     // Reopen from the case list: volume should come back from the cache.
     await page.getByRole('button', { name: 'Back to cases' }).click();
