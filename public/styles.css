@@ -296,3 +296,12 @@ body[data-mode="patient"] .readout, body[data-mode="patient"] .tech, body[data-m
 .accept-box .reason.bad { border-color: #E5484D; }
 .plan-notice { color: var(--muted, #5B6B84); border-left: 3px solid var(--champagne); padding-left: 8px; }
 .view-pick.quad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Design guide */
+.sleeve-box { display: flex; flex-direction: column; gap: 8px; }
+.approve-box { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-top: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--white); }
+.approve-box.ok { border-color: #2BB673; }
+.approve-box h3 { margin: 0; }
+.check-line { display: flex; gap: 10px; align-items: flex-start; }
+.check-line input { width: 24px; height: 24px; flex: none; margin-top: 2px; }
+.btn.on { outline: 2px solid var(--royal); }

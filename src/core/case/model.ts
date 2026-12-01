@@ -99,10 +99,13 @@ export interface CaseRecord {
   prosthetic?: { spans: CrownSpan[]; library?: LibraryId; shade?: ShadeId };
   /** Planned implants, world LPS mm (see core/implant/implant.ts). */
   implants?: PlannedImplant[];
+  /** Surgical guide design (see core/guide/guide.ts). */
+  guide?: GuidePlan & { file?: { name: string; arch: 'upper' | 'lower'; fit?: number[] } };
 }
 
 import type { CrownSpan } from '../crown/crown';
 import type { PlannedImplant } from '../implant/implant';
+import type { GuidePlan } from '../guide/guide';
 
 export interface ScanFileInfo { name: string; vertices: number; faces: number }
 export interface CaseScans {

@@ -356,6 +356,56 @@ try {
       await page.getByRole('group', { name: 'Main view' }).getByRole('button', { name: 'Cheek–tongue', exact: true }).click();
       await page.waitForTimeout(800);
       console.log('Back on crown axis:', await card());
+      // Keep every remaining red with a reason (test only) so the guide can be approved.
+      for (const row of await page.locator('.unit-row').all()) {
+        await row.click(); await page.waitForTimeout(400);
+        for (let n = 0; n < 6; n++) {
+          const k = page.getByRole('button', { name: 'Keep anyway…' }).first();
+          if (!(await k.isVisible().catch(() => false))) break;
+          await k.click();
+          await page.getByRole('textbox', { name: /Reason to keep/ }).fill('E2E test reason');
+          await page.getByRole('button', { name: 'Keep with reason' }).click();
+          await page.waitForTimeout(300);
+        }
+        console.log('Implant', (await row.innerText()).replace(/\n+/g, ' '), '->', await card());
+      }
+      // Step 7: surgical guide.
+      await page.getByRole('button', { name: 'Design guide' }).click();
+      const tg = Date.now();
+      await page.locator('.side-card').getByText(/Guide made|empty|No scan|not/).first().waitFor({ timeout: 90000 });
+      console.log('Guide made in', ((Date.now() - tg) / 1000).toFixed(1), 's:', (await page.locator('.side-card .safety-card').innerText().catch(() => '')).replace(/\n+/g, ' | '));
+      await page.waitForTimeout(800);
+      await shot(page, '32-guide.png');
+      const gb = await page.locator('.hero canvas').first().boundingBox();
+      await page.getByRole('button', { name: 'Add a window' }).click();
+      await page.mouse.click(gb.x + gb.width * 0.3, gb.y + gb.height * 0.62);
+      await page.waitForTimeout(900);
+      await page.getByRole('button', { name: 'Add a bar' }).click();
+      await page.mouse.click(gb.x + gb.width * 0.3, gb.y + gb.height * 0.5); await page.waitForTimeout(900);
+      await page.mouse.click(gb.x + gb.width * 0.62, gb.y + gb.height * 0.35); await page.waitForTimeout(900);
+      await page.getByRole('button', { name: /Offset \(sleeve top to implant\) \+/ }).first().click();
+      await page.locator('.side-card').getByText(/Guide made/).first().waitFor({ timeout: 90000 });
+      await page.waitForTimeout(2500);
+      await page.locator('.side-card').getByText(/Guide made/).first().waitFor({ timeout: 90000 });
+      console.log('Guide with window and bar:', (await page.locator('.side-card .safety-card').innerText().catch(() => '')).replace(/\n+/g, ' | '));
+      await shot(page, '33-guide-window-bar.png');
+      await page.getByRole('button', { name: 'Look down the path' }).click();
+      await page.waitForTimeout(800);
+      await shot(page, '34-guide-top.png');
+      await page.locator('.approve-box input[type=checkbox]').check().catch(() => {});
+      await page.getByRole('textbox', { name: 'Clinician name' }).fill('Dr Test').catch(() => {});
+      const approve = page.getByRole('button', { name: 'Approve the plan' });
+      for (let n = 0; n < 60 && !(await approve.isEnabled().catch(() => false)); n++) await page.waitForTimeout(1000);
+      await page.locator('.approve-box input[type=checkbox]').check().catch(() => {});
+      await page.getByRole('textbox', { name: 'Clinician name' }).fill('Dr Test').catch(() => {});
+      if (await approve.isEnabled().catch(() => false)) {
+        await approve.click();
+        const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.getByRole('button', { name: 'Save guide STL' }).click()]);
+        const out = join(process.env.SHOTS, await dl.suggestedFilename());
+        await dl.saveAs(out);
+        console.log('Guide STL exported:', await dl.suggestedFilename(), (await (await import('node:fs/promises')).stat(out)).size, 'bytes');
+      } else console.log('Approve blocked:', (await page.locator('.approve-box').innerText()).replace(/\n+/g, ' | '));
+      await shot(page, '35-guide-approved.png');
     }
     // Reopen from the case list: volume should come back from the cache.
     await page.getByRole('button', { name: 'Back to cases' }).click();

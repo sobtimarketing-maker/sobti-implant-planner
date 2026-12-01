@@ -58,7 +58,7 @@ export async function deleteCase(id: string): Promise<void> {
 /** Mouth scans: full mesh (for the guide later) and a light display copy. */
 export interface StoredScan { full: TriMesh; display: TriMesh }
 
-export type ScanKey = 'upper' | 'lower' | 'upper:orig' | 'lower:orig';
+export type ScanKey = 'upper' | 'lower' | 'upper:orig' | 'lower:orig' | 'upper:guide' | 'lower:guide';
 export async function putScan(caseId: string, arch: ScanKey, m: StoredScan | null): Promise<void> {
   if (m) await tx('meshes', 'readwrite', (s) => s.put(m, `${caseId}:${arch}`));
   else await tx('meshes', 'readwrite', (s) => s.delete(`${caseId}:${arch}`));

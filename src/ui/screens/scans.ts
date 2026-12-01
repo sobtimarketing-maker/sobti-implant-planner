@@ -7,7 +7,10 @@ import type { AppState } from '../../app/state';
 import type { CaseRecord, CaseScans } from '../../core/case/model';
 import type { Vec3, Volume } from '../../core/volume/volume';
 import type { TriMesh } from '../../core/mesh/mesh';
-import { bounds } from '../../core/mesh/mesh';
+import { bounds, teethFacing } from '../../core/mesh/mesh';
+const sub3 = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm3 = (a: number[]): Vec3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 import { distanceColors, planeSegments, rayMesh } from '../../core/mesh/raycast';
 import { apply, fitRigid, M4, mul, residuals, rotateAbout, translate } from '../../core/register/rigid';
 import { icp, PointGrid, toothSurfacePoints } from '../../core/register/icp';
@@ -89,6 +92,42 @@ export function renderScans(s: AppState, c: CaseRecord, onChange: () => void, ro
     if (arch === sc.treating) { sc.m = undefined; sc.pairs = []; sc.residuals = undefined; sc.surfaceRms = undefined; }
     setScanMesh(c.id, arch, null);
     await putScan(c.id, arch, null).catch(() => undefined);
+    save(); mount(); updatePanel();
+  }
+
+  // ---------- upper / lower sanity check (scanners differ in axes; files get mixed up)
+  const facing = new WeakMap<object, Vec3>();
+  const faceOf = (m: TriMesh): Vec3 => { let f = facing.get(m); if (!f) { f = teethFacing(m); facing.set(m, f); } return f; };
+  const centreOf = (m: TriMesh): Vec3 => { const b = bounds(m.positions); return [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2]; };
+  /** A plain-words warning when the scans look swapped, or null. */
+  function archWarning(): string | null {
+    const lo = meshes.get('lower'), up = meshes.get('upper');
+    if (lo && up) {
+      // Same scanner frame: lower teeth face the upper scan, and the other way round.
+      const fl = faceOf(lo.display), fu = faceOf(up.display);
+      const d = sub3(centreOf(up.display), centreOf(lo.display));
+      if (dot3(fl, d) < 0 && dot3(fu, d) > 0) return 'The scan added as lower looks like the upper jaw, and the other way round.';
+    }
+    const tm = meshes.get(sc.treating);
+    if (tm && sc.m) {
+      // After lining up: lower teeth face up (+z, superior in LPS), upper teeth face down.
+      const f = faceOf(tm.display), M = sc.m;
+      const wz = M[2] * f[0] + M[6] * f[1] + M[10] * f[2];
+      if (sc.treating === 'lower' ? wz < -0.3 : wz > 0.3) return `After lining up, the ${sc.treating} scan has its teeth facing ${sc.treating === 'lower' ? 'down' : 'up'}: it may be the ${sc.treating === 'lower' ? 'upper' : 'lower'} scan, or the CBCT points were tapped on the other jaw.`;
+    }
+    return null;
+  }
+  async function swapScans() {
+    const lo = meshes.get('lower') ?? null, up = meshes.get('upper') ?? null;
+    const [li, ui] = [sc.lower, sc.upper];
+    sc.lower = ui; sc.upper = li;
+    sc.m = undefined; sc.pairs = []; sc.residuals = undefined; sc.surfaceRms = undefined; sc.extracted = [];
+    setScanMesh(c.id, 'lower', up); setScanMesh(c.id, 'upper', lo);
+    busy = 'Saving…'; updatePanel();
+    for (const a of ['lower', 'upper'] as Arch[]) await putScan(c.id, `${a}:orig`, null).catch(() => undefined);
+    await putScan(c.id, 'lower', up).catch(() => undefined);
+    await putScan(c.id, 'upper', lo).catch(() => undefined);
+    busy = ''; message = 'Upper and lower swapped. Line up the scan again.';
     save(); mount(); updatePanel();
   }
 
@@ -269,7 +308,11 @@ export function renderScans(s: AppState, c: CaseRecord, onChange: () => void, ro
         pickSurface: (ro, rd) => rayMesh(tm.full, ro, rd),
         setCursor: (p) => addPoint('scan', p),
       }, { bar: false, label: 'Mouth scan in 3D: tap a point' });
-      scanView.look(0, sc.treating === 'lower' ? 55 : -55);
+      // Look at the biting surface, whichever way up the scanner saved the file.
+      const f = teethFacing(tm.display);
+      const d = norm3(f);
+      if (Math.abs(f[2]) > 0.7) scanView.look(0, f[2] > 0 ? 55 : -55);
+      else scanView.look((Math.atan2(d[0], -d[1]) * 180) / Math.PI, (Math.asin(Math.max(-0.999, Math.min(0.999, d[2]))) * 180) / Math.PI);
       const ctView = new View3D({
         base: v, cursor: () => null, home: archCentre ? () => ({ center: [archCentre[0], archCentre[1], archCentre[2] + 10], size: 75 }) : undefined,
         surfaces: () => pairSurfaces('ct'),
@@ -335,6 +378,8 @@ export function renderScans(s: AppState, c: CaseRecord, onChange: () => void, ro
     body.push(h('h3', null, 'Implant jaw'),
       h('div', { class: 'segmented small', role: 'group', 'aria-label': 'Implant jaw' },
         (['lower', 'upper'] as Arch[]).map((a) => h('button', { class: sc.treating === a ? 'on' : '', 'aria-pressed': String(sc.treating === a), onclick: () => { if (sc.treating === a) return; sc.treating = a; sc.m = undefined; sc.pairs = []; sc.residuals = undefined; sc.surfaceRms = undefined; save(); mount(); updatePanel(); } }, ARCH_NAME[a]))));
+    const aw = archWarning();
+    if (aw) body.push(h('div', { class: 'warn-line' }, aw), h('button', { class: 'btn secondary', disabled: !!busy, onclick: () => swapScans() }, 'Swap upper and lower'));
     if (treatingMesh()) {
       if (!sc.m) {
         body.push(h('h3', null, 'Line up'),

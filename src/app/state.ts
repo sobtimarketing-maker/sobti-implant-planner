@@ -42,5 +42,6 @@ export const STEPS = [
   { label: 'Add scans', ready: true },
   { label: 'Design crowns', ready: true },
   { label: 'Plan implant', ready: true },
+  { label: 'Design guide', ready: true },
   { label: 'Report', ready: false },
 ];
